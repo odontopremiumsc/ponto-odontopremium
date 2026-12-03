@@ -24,17 +24,24 @@ function mostrar_flash() {
 
 function admin_topo($titulo, $ativo = '') {
     topo($titulo, '../');
+    $adm = admin_logado();
+    $pend = pendentes_aprovacao();
     $itens = [
-        'index.php' => 'Hoje', 'marcacoes.php' => 'Marcações', 'relatorio.php' => 'Banco de horas',
+        'index.php' => 'Hoje',
+        'aprovacoes.php' => 'Aprovações' . ($pend ? '<span class="selo">' . $pend . '</span>' : ''),
+        'marcacoes.php' => 'Marcações', 'relatorio.php' => 'Banco de horas',
         'funcionarios.php' => 'Funcionários', 'clinicas.php' => 'Clínicas', 'abonos.php' => 'Feriados e abonos',
-        'conta.php' => 'Minha conta',
     ];
-    echo '<header class="barra admin"><div class="marca"><img src="../assets/icone.svg" alt=""><span>Odonto Premium <small>Ponto · Administração</small></span></div>'
+    if ($adm && e_principal($adm)) $itens['administradores.php'] = 'Administradores';
+    $itens['conta.php'] = 'Minha conta';
+    echo '<header class="barra admin"><div class="marca"><img src="../assets/icone.svg" alt=""><span>Odonto Premium <small>'
+       . ($adm ? e(explode(' ', $adm['nome'])[0]) . ' · ' . nome_papel($adm['papel'] ?? 'principal') : 'Administração') . '</small></span></div>'
        . '<nav>';
     foreach ($itens as $url => $rot) {
         echo '<a href="' . $url . '"' . ($ativo === $url ? ' class="ativo"' : '') . '>' . $rot . '</a>';
     }
-    echo '<a href="logout.php" class="sair">Sair</a></nav></header><main class="conteudo largo">';
+    if (!empty($_SESSION['func_id'])) echo '<a href="../index.php">Bater ponto</a>';
+    echo '<a href="../index.php?sair=1" class="sair">Sair</a></nav></header><main class="conteudo largo">';
     echo '<h1>' . e($titulo) . '</h1>';
     mostrar_flash();
 }

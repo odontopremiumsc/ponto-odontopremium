@@ -72,6 +72,12 @@ function fmt_cpf($c) {
     $c = so_digitos($c);
     return strlen($c) === 11 ? substr($c,0,3).'.'.substr($c,3,3).'.'.substr($c,6,3).'-'.substr($c,9,2) : $c;
 }
+function fmt_tel($t) {
+    $t = so_digitos($t);
+    if (strlen($t) === 11) return '(' . substr($t, 0, 2) . ') ' . substr($t, 2, 5) . '-' . substr($t, 7);
+    if (strlen($t) === 10) return '(' . substr($t, 0, 2) . ') ' . substr($t, 2, 4) . '-' . substr($t, 6);
+    return $t;
+}
 function cpf_valido($c) {
     $c = so_digitos($c);
     if (strlen($c) !== 11 || preg_match('/^(\d)\1{10}$/', $c)) return false;
@@ -129,15 +135,69 @@ function funcionario_logado() {
     return $f ?: null;
 }
 function admin_logado() {
+    static $cache = null;
     if (empty($_SESSION['admin_id'])) return null;
+    if ($cache && (int)$cache['id'] === (int)$_SESSION['admin_id']) return $cache;
     $a = q('SELECT * FROM admins WHERE id = ?', [$_SESSION['admin_id']])->fetch();
-    return $a ?: null;
+    return $cache = ($a ?: null);
 }
 function exigir_admin() {
     if (!instalado()) redirecionar('../instalar.php');
     $a = admin_logado();
-    if (!$a) redirecionar('login.php');
+    if (!$a) redirecionar('../index.php');
     return $a;
+}
+// Somente o administrador principal (dono) pode gerenciar outros administradores
+function e_principal($a) { return ($a['papel'] ?? 'principal') === 'principal'; }
+function exigir_principal() {
+    $a = exigir_admin();
+    if (!e_principal($a)) { flash('Somente o administrador principal pode acessar essa página.', 'erro'); redirecionar('index.php'); }
+    return $a;
+}
+function nome_papel($p) { return $p === 'gerente' ? 'Gerente' : 'Principal'; }
+function pendentes_aprovacao() {
+    return (int)q("SELECT COUNT(*) FROM funcionarios WHERE situacao = 'pendente'")->fetchColumn();
+}
+
+// Salva uma foto (data URL JPEG) redimensionada, sem metadados. Retorna o caminho relativo ou null.
+function salvar_foto_dataurl($dataUrl, $subpasta, $prefixo, $lado = 480) {
+    if (!is_string($dataUrl) || strpos($dataUrl, 'data:image/jpeg;base64,') !== 0) return null;
+    $bin = base64_decode(substr($dataUrl, 23), true);
+    if ($bin === false || strlen($bin) < 2000 || strlen($bin) > 6000000) return null;
+    $info = @getimagesizefromstring($bin);
+    if (!$info || $info[2] !== IMAGETYPE_JPEG) return null;
+    if (function_exists('imagecreatefromstring') && ($img = @imagecreatefromstring($bin))) {
+        $w = imagesx($img); $h = imagesy($img); $l = min($w, $h); $t = min($lado, $l);
+        $nova = imagecreatetruecolor($t, $t);
+        imagecopyresampled($nova, $img, 0, 0, (int)(($w - $l) / 2), (int)(($h - $l) / 2), $t, $t, $l, $l);
+        ob_start(); imagejpeg($nova, null, 82); $bin = ob_get_clean();
+        imagedestroy($img); imagedestroy($nova);
+    }
+    $dir = cfg('pasta_fotos') . '/' . $subpasta;
+    if (!is_dir($dir) && !mkdir($dir, 0750, true)) return null;
+    $rel = $subpasta . '/' . $prefixo . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.jpg';
+    return file_put_contents(cfg('pasta_fotos') . '/' . $rel, $bin) !== false ? $rel : null;
+}
+
+// Atualiza o banco de versões anteriores (adiciona colunas novas). Roda uma vez só.
+function atualizar_banco() {
+    $lock = __DIR__ . '/../data/banco_v3.lock';
+    if (file_exists($lock)) return;
+    $colunas = [
+        'funcionarios' => ["situacao VARCHAR(12) NOT NULL DEFAULT 'ativo'", 'telefone VARCHAR(20) NULL', 'email VARCHAR(160) NULL',
+            'nascimento DATE NULL', 'foto_ref VARCHAR(255) NULL', "origem_cadastro VARCHAR(10) NOT NULL DEFAULT 'admin'",
+            'aprovado_em DATETIME NULL', 'aprovado_por INT NULL', 'motivo_recusa VARCHAR(255) NULL'],
+        'admins' => ["papel VARCHAR(12) NOT NULL DEFAULT 'principal'", 'cpf VARCHAR(11) NULL'],
+    ];
+    foreach ($colunas as $tabela => $lista) {
+        foreach ($lista as $def) {
+            $col = strtok($def, ' ');
+            try { db()->query("SELECT $col FROM $tabela LIMIT 1"); }
+            catch (PDOException $ex) { db()->exec("ALTER TABLE $tabela ADD COLUMN $def"); }
+        }
+    }
+    q("UPDATE funcionarios SET situacao = 'desligado' WHERE ativo = 0 AND situacao = 'ativo'");
+    @file_put_contents($lock, agora());
 }
 // Proteção simples contra tentativa de senha por força bruta
 function login_bloqueado($chave) {
@@ -159,3 +219,5 @@ function rotulo_marcacao($n) {
 
 require __DIR__ . '/calc.php';
 require __DIR__ . '/layout.php';
+
+if (instalado()) atualizar_banco();

@@ -1,0 +1,5 @@
+# Dados de produção — nunca versionar (banco, selfies, travas de instalação)
+data/*.sqlite
+data/*.sqlite-*
+data/*.lock
+data/fotos/
