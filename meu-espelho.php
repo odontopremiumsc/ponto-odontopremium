@@ -12,7 +12,7 @@ topo('Meu espelho de ponto');
 ?>
 <header class="barra">
   <div class="marca"><img src="assets/icone.svg" alt=""><span>Odonto Premium <small>Ponto</small></span></div>
-  <nav><a href="index.php">Bater ponto</a><a href="index.php?sair=1" class="sair">Sair</a></nav>
+  <nav><?php if (admin_logado()): ?><a href="admin/index.php">Painel</a><?php endif; ?><a href="index.php">Bater ponto</a><a href="index.php?sair=1" class="sair">Sair</a></nav>
 </header>
 <main class="conteudo">
   <h1>Meu espelho de ponto</h1>

@@ -3,7 +3,7 @@
 // Depois de instalado, esta página fica bloqueada automaticamente.
 require __DIR__ . '/inc/bootstrap.php';
 
-if (instalado()) { topo('Instalação'); echo '<main class="conteudo estreito"><div class="alerta ok">O sistema já está instalado. <a href="admin/">Ir para a administração</a>.</div></main>'; rodape(); exit; }
+if (instalado()) { topo('Instalação'); echo '<main class="conteudo estreito"><div class="alerta ok">O sistema já está instalado. <a href="index.php">Ir para a tela de login</a>.</div></main>'; rodape(); exit; }
 
 $problemas = [];
 if (version_compare(PHP_VERSION, '7.4', '<')) $problemas[] = 'PHP 7.4 ou superior é necessário (versão atual: ' . PHP_VERSION . ').';
@@ -20,15 +20,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nome = trim($_POST['nome'] ?? ''); $email = strtolower(trim($_POST['email'] ?? '')); $senha = $_POST['senha'] ?? '';
     if ($nome === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) $erro = 'Preencha nome e um e-mail válido.';
     elseif (strlen($senha) < 8) $erro = 'A senha precisa ter pelo menos 8 caracteres.';
+    elseif ($senha !== ($_POST['senha2'] ?? '')) $erro = 'As senhas não conferem.';
+    elseif (so_digitos($_POST['cpf'] ?? '') !== '' && !cpf_valido($_POST['cpf'])) $erro = 'CPF inválido (ou deixe em branco).';
     else {
         try {
             criar_tabelas($drv);
-            q('INSERT INTO admins (nome, email, senha_hash, criado_em) VALUES (?,?,?,?)',
-                [$nome, $email, password_hash($senha, PASSWORD_DEFAULT), agora()]);
+            atualizar_banco();
+            q("INSERT INTO admins (nome, email, cpf, senha_hash, papel, criado_em) VALUES (?,?,?,?,'principal',?)",
+                [$nome, $email, so_digitos($_POST['cpf'] ?? '') ?: null, password_hash($senha, PASSWORD_DEFAULT), agora()]);
             if (!is_dir(cfg('pasta_fotos'))) mkdir(cfg('pasta_fotos'), 0750, true);
             file_put_contents($dataDir . '/instalado.lock', agora());
-            flash('Instalação concluída! Agora cadastre suas clínicas e funcionários.');
-            redirecionar('admin/login.php');
+            flash('Instalação concluída! Agora cadastre suas clínicas. Depois os funcionários podem se cadastrar pelo botão "Criar conta" da tela de login.');
+            redirecionar('index.php');
         } catch (Throwable $ex) {
             $erro = 'Erro ao criar o banco: ' . $ex->getMessage();
         }
@@ -69,11 +72,14 @@ topo('Instalação');
   <?php if ($erro): ?><div class="alerta erro"><?= e($erro) ?></div><?php endif; ?>
   <form method="post" class="painel form">
     <?= csrf_field() ?>
-    <h2>Administrador principal</h2>
+    <h2>Cadastro do administrador principal</h2>
+    <p class="legenda">Esta é a conta do dono do sistema. Ela aprova os cadastros dos funcionários e pode criar outros administradores (ex.: gerentes).</p>
     <label>Seu nome<input name="nome" required value="<?= e($_POST['nome'] ?? '') ?>"></label>
     <label>E-mail (usado para entrar)<input name="email" type="email" required value="<?= e($_POST['email'] ?? '') ?>"></label>
+    <label>CPF (opcional — para entrar também com o CPF)<input name="cpf" inputmode="numeric" placeholder="000.000.000-00" value="<?= e($_POST['cpf'] ?? '') ?>"></label>
     <label>Senha (mínimo 8 caracteres)<input name="senha" type="password" minlength="8" required></label>
-    <button class="btn grande">Instalar</button>
+    <label>Confirme a senha<input name="senha2" type="password" minlength="8" required></label>
+    <button class="btn grande">Criar minha conta e instalar</button>
   </form>
 </main>
 <?php rodape();
