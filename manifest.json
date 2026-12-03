@@ -1,0 +1,9 @@
+{
+  "name": "Odonto Premium · Ponto",
+  "short_name": "Ponto OP",
+  "start_url": "index.php",
+  "display": "standalone",
+  "background_color": "#f5f6f8",
+  "theme_color": "#23272e",
+  "icons": [{ "src": "assets/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
