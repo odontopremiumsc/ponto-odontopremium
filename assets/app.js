@@ -21,12 +21,33 @@
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     $('cam-msg').textContent = 'Este navegador não permite usar a câmera. Use o Chrome ou o Safari atualizados (o site precisa estar em https).';
   } else {
+    var camPronta = false;
+    // Se a câmera não responder em 8s (promise travada em webview, câmera ocupada
+    // por outro app etc.), mostra uma mensagem em vez de ficar "Abrindo a câmera…" para sempre.
+    var timeoutCam = setTimeout(function () {
+      if (!camPronta) {
+        $('cam-msg').hidden = false;
+        $('cam-msg').textContent = 'A câmera não respondeu. Feche outros aplicativos que possam estar usando a câmera, atualize a página (ou abra este link direto no Chrome/Safari, sem ser por dentro de outro aplicativo) e tente de novo.';
+      }
+    }, 8000);
+
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 720 } }, audio: false })
       .then(function (stream) {
+        camPronta = true; clearTimeout(timeoutCam);
         $('video').srcObject = stream;
         $('video').onloadedmetadata = function () { camOk = true; $('cam-msg').hidden = true; atualizarBotao(); };
+        // Alguns navegadores concedem o stream mas nunca disparam loadedmetadata
+        // (autoplay bloqueado etc.) — avisa em vez de travar sem explicação.
+        setTimeout(function () {
+          if (!camOk) {
+            $('cam-msg').hidden = false;
+            $('cam-msg').textContent = 'A imagem da câmera não carregou. Atualize a página e tente novamente.';
+          }
+        }, 6000);
       })
       .catch(function () {
+        camPronta = true; clearTimeout(timeoutCam);
+        $('cam-msg').hidden = false;
         $('cam-msg').textContent = 'Permita o acesso à câmera para registrar o ponto (toque no cadeado ao lado do endereço do site).';
       });
   }
