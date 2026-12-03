@@ -17,6 +17,15 @@ function instalado() { return file_exists(__DIR__ . '/../data/instalado.lock'); 
 // ---------------- Sessão ----------------
 if (session_status() !== PHP_SESSION_ACTIVE && PHP_SAPI !== 'cli') {
     $dur = (int)cfg('sessao_dias') * 86400;
+    // Sessões numa pasta própria (protegida em data/). Muitas hospedagens apagam a pasta
+    // de sessões padrão a cada ~24 min, o que derrubava o login do funcionário durante o dia.
+    $dirSessoes = __DIR__ . '/../data/sessoes';
+    if (!is_dir($dirSessoes)) @mkdir($dirSessoes, 0700, true);
+    if (is_dir($dirSessoes) && is_writable($dirSessoes)) {
+        session_save_path($dirSessoes);
+        ini_set('session.gc_probability', '1');
+        ini_set('session.gc_divisor', '1000');
+    }
     ini_set('session.gc_maxlifetime', (string)$dur);
     ini_set('session.use_strict_mode', '1');
     session_name('pontoop');
