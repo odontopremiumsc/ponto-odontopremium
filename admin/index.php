@@ -16,6 +16,8 @@ $dow = (int)date('N') - 1;
 
 admin_topo('Hoje — ' . date('d/m/Y'), 'index.php');
 
+$pend = pendentes_aprovacao();
+if ($pend) echo '<div class="alerta aviso"><b>' . $pend . ' cadastro(s) novo(s)</b> aguardando sua aprovação. <a href="aprovacoes.php">Aprovar agora</a></div>';
 if (!$clinicas) echo '<div class="alerta aviso">Primeiro passo: <a href="clinicas.php">cadastre suas clínicas</a> com a localização de cada uma.</div>';
 elseif (!$funcs) echo '<div class="alerta aviso">Agora <a href="funcionarios.php">cadastre os funcionários</a>.</div>';
 
@@ -40,7 +42,8 @@ echo '<div class="cards"><div class="card"><span>Trabalhando agora</span><b>' . 
     else $sit = '<span class="tag">Folga</span>';
 ?>
 <tr>
-  <td><b><?= e($f['nome']) ?></b><br><small><?= e($f['clinica_nome'] ?? '') ?></small></td>
+  <td class="pessoa"><?php if ($f['foto_ref']): ?><img class="avatar" src="foto.php?func=<?= (int)$f['id'] ?>" alt="" title="Selfie do cadastro"><?php endif; ?>
+    <span><b><?= e($f['nome']) ?></b><br><small><?= e($f['clinica_nome'] ?? '') ?></small></span></td>
   <td><?= $sit ?></td>
   <td class="fotos-linha">
     <?php foreach ($l as $m): ?>

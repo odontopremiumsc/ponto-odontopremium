@@ -43,7 +43,7 @@ $de  = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['de'] ?? '') ? $_GET['de'] : da
 $ate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['ate'] ?? '') ? $_GET['ate'] : hoje();
 $todas = !empty($_GET['todas']);
 
-$sql = 'SELECT m.*, f.nome AS func_nome, f.cpf, c.nome AS clinica_nome FROM marcacoes m
+$sql = 'SELECT m.*, f.nome AS func_nome, f.cpf, f.foto_ref, c.nome AS clinica_nome FROM marcacoes m
         JOIN funcionarios f ON f.id = m.funcionario_id LEFT JOIN clinicas c ON c.id = m.clinica_id
         WHERE m.data_hora >= ? AND m.data_hora <= ?';
 $p = [$de . ' 00:00:00', $ate . ' 23:59:59'];
@@ -99,7 +99,7 @@ admin_topo('Marcações', 'marcacoes.php');
 <thead><tr><th>Foto</th><th>Funcionário</th><th>Data e hora</th><th>Local</th><th>Detalhes</th><th></th></tr></thead><tbody>
 <?php foreach ($lista as $m): ?>
 <tr class="<?= $m['invalidada'] ? 'inativo' : '' ?>">
-  <td><?php if ($m['foto']): ?><a href="foto.php?id=<?= (int)$m['id'] ?>" target="_blank"><img class="thumb" src="foto.php?id=<?= (int)$m['id'] ?>" loading="lazy" alt=""></a><?php else: ?><span class="tag">sem foto</span><?php endif; ?></td>
+  <td><?php if ($m['foto']): ?><span class="comparar"><a href="foto.php?id=<?= (int)$m['id'] ?>" target="_blank"><img class="thumb" src="foto.php?id=<?= (int)$m['id'] ?>" loading="lazy" alt="" title="Foto do ponto"></a><?php if ($m['foto_ref']): ?><img class="ref" src="foto.php?func=<?= (int)$m['funcionario_id'] ?>" loading="lazy" alt="" title="Selfie do cadastro (para comparar)"><?php endif; ?></span><?php else: ?><span class="tag">sem foto</span><?php endif; ?></td>
   <td><b><?= e($m['func_nome']) ?></b><br><small><?= e($m['tipo']) ?></small></td>
   <td><?= fmt_data($m['data_hora']) ?><br><b><?= fmt_hora($m['data_hora']) ?></b></td>
   <td><?php if ($m['lat'] !== null): ?>
