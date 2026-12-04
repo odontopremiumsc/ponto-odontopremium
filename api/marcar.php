@@ -1,14 +1,23 @@
 <?php
 // Recebe a marcação do celular: selfie + GPS. O HORÁRIO é sempre o do servidor.
+// Avisos do PHP não podem "sujar" a resposta JSON (o celular não entenderia)
+ini_set('display_errors', '0');
 require __DIR__ . '/../inc/bootstrap.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
 function falha($msg, $code = 400) {
+    if (ob_get_level()) ob_clean();
     http_response_code($code);
     echo json_encode(['ok' => false, 'erro' => $msg], JSON_UNESCAPED_UNICODE);
     exit;
 }
+// Qualquer erro inesperado vira uma mensagem clara (e fica registrado no log do servidor)
+set_exception_handler(function ($ex) {
+    error_log('[ponto] api/marcar.php: ' . $ex->getMessage() . ' em ' . $ex->getFile() . ':' . $ex->getLine());
+    falha('Erro no servidor ao registrar. Tente de novo; se continuar, avise a administração.', 500);
+});
+ob_start();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') falha('Método inválido.', 405);
 $func = funcionario_logado();
